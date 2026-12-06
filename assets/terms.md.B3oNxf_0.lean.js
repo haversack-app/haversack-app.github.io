@@ -1,0 +1,1 @@
+import{_ as t,o as s,c as r,a2 as a}from"./chunks/framework.nalxcvYn.js";const u=JSON.parse('{"title":"Terms of use","description":"","frontmatter":{},"headers":[],"relativePath":"terms.md","filePath":"terms.md"}'),o={name:"terms.md"};function n(i,e,l,p,d,c){return s(),r("div",null,[...e[0]||(e[0]=[a("",6)])])}const f=t(o,[["render",n]]);export{u as __pageData,f as default};

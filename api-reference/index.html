@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>API reference | Haversack</title>
+  </head>
+  <body>
+    <!-- Scalar and the OpenAPI document are copied here by scripts/prepare.ts: nothing loads from other hosts. -->
+    <div id="app"></div>
+    <script src="./standalone.js"></script>
+    <script>
+      Scalar.createApiReference('#app', {
+        url: './openapi.json',
+        hideTestRequestButton: true,
+        hideClientButton: true,
+        withDefaultFonts: false,
+        telemetry: false,
+        agent: { disabled: true },
+        showDeveloperTools: 'never',
+        documentDownloadType: 'json',
+      });
+    </script>
+  </body>
+</html>

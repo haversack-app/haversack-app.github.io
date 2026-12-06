@@ -1,0 +1,193 @@
+{
+  "general": {
+    "language": "en",
+    "debug_logs": false,
+    "unload_hidden_min": 10
+  },
+  "appearance": {
+    "theme": "system",
+    "theme_light_from": "07:00",
+    "theme_dark_from": "19:00",
+    "glass": "acrylic",
+    "ui_scale": 100,
+    "dark_font": "Mona Sans",
+    "light_font": "Mona Sans",
+    "code_font": "0xProto Nerd Font",
+    "emoji_font": "",
+    "emoji_fallback_font": "",
+    "accent": "theme"
+  },
+  "island": {
+    "mode": "island",
+    "content": "time_date",
+    "position": "center",
+    "monitor": "primary",
+    "hide_fullscreen": true,
+    "hotkey_seconds": 4,
+    "click": "dashboard",
+    "pin_style": "compact",
+    "pin_card": "hover",
+    "pins": [],
+    "order": [],
+    "reorder_key": "ctrl",
+    "side_bubbles": 5
+  },
+  "alerts": {
+    "sound": true,
+    "toast": true
+  },
+  "clipboard": {
+    "enabled": true,
+    "picker": {
+      "hotkey": "Super+Alt+H",
+      "popup_position": "cursor",
+      "visible_tabs": [
+        "clipboard",
+        "emoji",
+        "kaomoji",
+        "symbols",
+        "sequences",
+        "gif"
+      ],
+      "search_suggest_shortcut": "Ctrl+Space"
+    },
+    "history": {
+      "max_entries": 100,
+      "max_entry_kib": 1024,
+      "max_image_mib": 20,
+      "excluded_apps": [],
+      "code_snippets": true,
+      "code_normalize_indent": true,
+      "code_format": false,
+      "code_format_paths": {}
+    },
+    "emoji": {
+      "hotkey": "",
+      "skin_tone": 0,
+      "columns": 6
+    },
+    "symbols": {
+      "columns": 8
+    },
+    "sequences": {
+      "sort": "last_used",
+      "preview_lines": 3
+    },
+    "gif": {
+      "provider": "klipy",
+      "klipy_content_filter": "medium",
+      "giphy_rating": "pg-13",
+      "search_delay_ms": 800,
+      "search_on_enter": false,
+      "columns": 3,
+      "history_size": 9,
+      "copy_html": false
+    }
+  },
+  "media": {
+    "enabled": true,
+    "bars": "stepped",
+    "card_color": "cover"
+  },
+  "timer": {
+    "enabled": true,
+    "presets": [
+      5,
+      10,
+      25,
+      60
+    ],
+    "focus_minutes": 25,
+    "break_minutes": 5,
+    "long_break_minutes": 15,
+    "hydration_enabled": true,
+    "hydration_goal_ml": 2000,
+    "hydration_glass_ml": 250,
+    "hydration_every_minutes": 60,
+    "hydration_from": "09:00",
+    "hydration_to": "21:00"
+  },
+  "awake": {
+    "enabled": true,
+    "screen_on": false
+  },
+  "system": {
+    "enabled": true,
+    "confirm_kill": true
+  },
+  "bluetooth": {
+    "enabled": true,
+    "peek_on_connect": true,
+    "low_percent": 20
+  },
+  "wallpaper": {
+    "enabled": true,
+    "folder": ""
+  },
+  "calculator": {
+    "enabled": true,
+    "hotkey": ""
+  },
+  "calendar": {
+    "enabled": true,
+    "lead_minutes": 15,
+    "reminders": true,
+    "microsoft_client_id": "",
+    "google_client_id": "",
+    "accounts": []
+  },
+  "display": {
+    "enabled": true,
+    "osd": true
+  },
+  "nudges": {
+    "enabled": true,
+    "caps_lock": true,
+    "layout": true
+  },
+  "audio": {
+    "enabled": true,
+    "osd": true,
+    "mic_hotkey": ""
+  },
+  "weather": {
+    "enabled": true,
+    "source": "city",
+    "city": "",
+    "lat": 0.0,
+    "lon": 0.0,
+    "units": "metric"
+  },
+  "launcher": {
+    "enabled": true,
+    "hotkey": "",
+    "items": []
+  },
+  "passwords": {
+    "enabled": true,
+    "hotkey": "",
+    "clear_seconds": 10
+  },
+  "agents": {
+    "enabled": true,
+    "approval_timeout_secs": 60,
+    "questions": true,
+    "question_timeout_secs": 300,
+    "peek_done": true,
+    "peek_waiting": true,
+    "limits": true,
+    "limit_warn": false,
+    "motion": "stepped"
+  },
+  "files": {
+    "enabled": true,
+    "show_on_drag": false,
+    "watch_downloads": false,
+    "max_items": 200
+  },
+  "api": {
+    "enabled": false,
+    "peek_control": true,
+    "clients": []
+  }
+}
