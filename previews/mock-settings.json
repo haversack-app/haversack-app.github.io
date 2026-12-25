@@ -1,6 +1,7 @@
 {
   "general": {
     "language": "en",
+    "clock": "auto",
     "debug_logs": false,
     "unload_hidden_min": 10
   },
@@ -49,12 +50,14 @@
         "sequences",
         "gif"
       ],
-      "search_suggest_shortcut": "Ctrl+Space"
+      "search_suggest_shortcut": "Ctrl+Space",
+      "terminal_apps": []
     },
     "history": {
       "max_entries": 100,
       "max_entry_kib": 1024,
       "max_image_mib": 20,
+      "undo_seconds": 6,
       "excluded_apps": [],
       "code_snippets": true,
       "code_normalize_indent": true,
@@ -158,10 +161,27 @@
     "lon": 0.0,
     "units": "metric"
   },
+  "apps": {
+    "enabled": true,
+    "check_hours": 24,
+    "silent": true,
+    "skipped": {}
+  },
+  "disk": {
+    "enabled": true
+  },
   "launcher": {
     "enabled": true,
     "hotkey": "",
     "items": []
+  },
+  "screen": {
+    "enabled": true,
+    "color_format": "hex",
+    "color_hotkey": "",
+    "text_hotkey": "",
+    "qr_hotkey": "",
+    "draw_hotkey": ""
   },
   "passwords": {
     "enabled": true,

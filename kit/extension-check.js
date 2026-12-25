@@ -3,7 +3,7 @@
 import { spawn } from "child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "fs";
 import { tmpdir } from "os";
-import { join, relative, resolve } from "path";
+import { delimiter, isAbsolute, join, relative, resolve } from "path";
 
 // crates/app/ui/extensions/view.ts
 var MAX_DEPTH = 32;
@@ -29,7 +29,7 @@ var SCHEMA = {
   button: { fields: { label: "string", icon: "string", variant: ["default", "secondary", "outline", "ghost", "destructive"] } },
   toggle: { fields: { value: "boolean", label: "string" }, required: ["value"] },
   slider: { fields: { min: "number", max: "number", step: "number", value: "number", label: "string" }, required: ["min", "max", "value"] },
-  input: { fields: { value: "string", placeholder: "string", live: "boolean", label: "string" } },
+  input: { fields: { value: "string", placeholder: "string", live: "boolean", secret: "boolean", label: "string" } },
   chips: { fields: { options: "strings", selected: "number" }, required: ["options"] }
 };
 
@@ -62,7 +62,7 @@ The file holds no token. It is deleted when AI access is switched off or Haversa
 |---|---|
 | \`read\` | the read calls below |
 | \`control\` | the control calls (timers, media, brightness, volume, settings, \u2026) |
-| \`sensitive\` | reading the clipboard history and writing the clipboard; off by default |
+| \`sensitive\` | reading the clipboard history and the Shelf, and writing the clipboard; off by default |
 
 Every control call of an AI client shows an island peek ("Claude Code: Start a timer"); a setting can mute those. Sensitive calls always show a stronger peek with sound and a system notification. The page's activity log keeps the last 200 calls (time, client, call, outcome), never their arguments.
 
@@ -99,7 +99,7 @@ curl -s -X POST http://127.0.0.1:51234/call/timer.start \\
 
 ## MCP
 
-\`haversack mcp\` is a mode of the main program: a stdio MCP server that reads \`api.json\`, fetches the manual with the token in \`HAVERSACK_TOKEN\`, offers its tools 1:1 and forwards each call over HTTP. It has no logic of its own; while AI access is off it has no tools. Settings \u203A AI access shows the snippet for a new client, for example:
+\`haversack mcp\` is a mode of the main program: a stdio MCP server that reads \`api.json\`, fetches the manual with the token in \`HAVERSACK_TOKEN\`, offers its tools 1:1 and forwards each call over HTTP. It has no logic of its own; while AI access is off it has no tools. It speaks MCP \`2026-07-28\` only: every request names its version, there is no \`initialize\`; an older client gets an error that names the version. Settings \u203A AI access shows the snippet for a new client, for example:
 
 \`\`\`sh
 claude mcp add --env HAVERSACK_TOKEN=hvs_\u2026 --transport stdio haversack -- "C:\\Users\\me\\AppData\\Local\\haversack\\haversack.exe" mcp
@@ -135,6 +135,11 @@ Haversack never edits another app's configuration itself. \`HAVERSACK_API_JSON\`
 | \`weather.now\` | read | weather | none | The current weather and the forecast for the chosen place. |
 | \`agents.sessions\` | read | agents | none | The AI agent sessions Haversack sees and what each waits for. |
 | \`agents.usage\` | read | agents | none | The AI agents' usage and their limits. |
+| \`audio.volume\` | read | audio | none | The output volume in percent and whether it is muted; null without an output. |
+| \`bluetooth.devices\` | read | bluetooth | none | The paired Bluetooth devices: name, kind, whether connected, battery level. |
+| \`launcher.items\` | read | launcher | none | The items the user pinned to Quick launch: kind, target and name. |
+| \`apps.updates\` | read | apps | none | The installed apps with an update waiting, from the last check, and when that was. |
+| \`wallpaper.current\` | read | wallpaper | none | The wallpaper all monitors show: its kind, name and fit; null when unknown. |
 | \`settings.get\` | read | app | \`{path}\` | A setting or a whole section by dotted path (e.g. timer.presets or timer). Secrets, accounts, extensions, updates and AI access are not readable. |
 | \`modules.list\` | read | app | none | The modules and whether each is switched on. |
 | \`timer.start\` | control | timer | \`{label?, minutes}\` | Starts a countdown of minutes (up to 720) with an optional label; answers its id. |
@@ -150,6 +155,10 @@ Haversack never edits another app's configuration itself. \`HAVERSACK_API_JSON\`
 | \`island.peek\` | control | app | \`{body?, title}\` | Shows a short peek on the island with a title and a body. |
 | \`settings.set\` | control | app | \`{path, value}\` | Sets a setting by dotted path, checked like the settings page (paths settings.get cannot read are refused). |
 | \`modules.set\` | control | app | \`{id, on}\` | Switches a module on or off (ids from modules.list; not extensions). |
+| \`files.add\` | control | files | \`{path?, text?}\` | Puts a file or folder (its absolute path) or a text or link on the Shelf. |
+| \`launcher.open\` | control | launcher | \`{kind, target}\` | Opens an item pinned to Quick launch (kind and target from launcher.items); nothing else. |
+| \`wallpaper.next\` | control | wallpaper | \`{previous?}\` | Shows the next wallpaper of the user's folder on all monitors, or the previous one. |
+| \`files.list\` | sensitive | files | none | What lies on the Shelf: files, folders, links and texts, with their paths or content. |
 | \`clipboard.history\` | sensitive | clipboard | \`{limit?, query?}\` | The newest clipboard history entries, optionally matching query (at most 50). |
 | \`clipboard.write\` | sensitive | clipboard | \`{text}\` | Puts text on the clipboard. |
 | \`calendar.push\` | control (extensions only) | calendar | \`{events, source}\` | An extension's calendar contribution: replaces the events of its source (at most 500). |
@@ -158,8 +167,9 @@ Haversack never edits another app's configuration itself. \`HAVERSACK_API_JSON\`
 
 // scripts/extension-check.ts
 var KEYS = ["id", "name", "version", "description", "author", "run", "mode", "interval", "icon", "tile", "bubble", "hotkey", "permissions", "contributes"];
-var PERMISSION_KEYS = ["clipboard_write", "clipboard_read", "notify", "open", "net", "files", "api"];
-var NATIVE_CALLS = ["notify", "clipboard.write", "open", "http.fetch", "storage.get", "storage.set"];
+var PERMISSION_KEYS = ["clipboard_write", "clipboard_read", "notify", "open", "net", "files", "api", "events"];
+var EVENTS = ["agents.changed", "apps.changed", "bluetooth.changed", "calendar.changed", "display.changed", "files.changed", "media.changed", "timer.changed", "timer.finished", "wallpaper.changed", "weather.changed"];
+var NATIVE_CALLS = ["notify", "clipboard.write", "open", "http.fetch", "storage.get", "storage.set", "secret.get", "secret.set"];
 var CONTRIBUTION_LABELS = { clipboard_action: "label", search: "prefix", calendar: "name", pin: "label" };
 var isText = (v) => typeof v === "string";
 var isRecord = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -237,6 +247,13 @@ function checkManifest(source) {
               bad(`permissions.api: ${call} is not a Haversack call (see the API reference)`);
           }
         }
+      } else if (key === "events") {
+        if (!Array.isArray(value) || !value.every(isText))
+          bad("permissions.events must be a list of names");
+        else
+          for (const name of value)
+            if (!EVENTS.includes(name))
+              bad(`permissions.events: ${name} is not one of ${EVENTS.join(", ")}`);
       } else if (["open", "net"].includes(key)) {
         if (!Array.isArray(value) || !value.every(isText))
           bad(`permissions.${key} must be a list of text`);
@@ -402,6 +419,10 @@ class Lint {
   findings = [];
   sent = new Set;
   stored = new Map;
+  secrets = new Map;
+  pressable = null;
+  count = 0;
+  results = new Map;
   times = [];
   fetches = [];
   rated = false;
@@ -434,6 +455,7 @@ class Lint {
     if (!(type in FIELDS))
       return void this.add("warn", `unknown message type "${type}" (the host ignores it)`) ?? null;
     this.sent.add(type);
+    this.count++;
     for (const key of Object.keys(message))
       if (key !== "type" && !FIELDS[type].includes(key))
         err(`${type}: unknown field "${key}" (the host rejects the line)`);
@@ -466,6 +488,8 @@ class Lint {
       const item = (i) => isRecord(i) && isText(i.id) && isText(i.title) && (i.subtitle === undefined || isText(i.subtitle)) && Object.keys(i).every((k) => ["id", "title", "subtitle"].includes(k));
       if (!isText(message.id) || !Array.isArray(items) || items.length > 20 || !items.every(item))
         err("results: an id and at most 20 items of {id, title, subtitle?}");
+      else
+        this.results.set(message.id, items);
     }
     return type === "request" ? this.request(message, now) : null;
   }
@@ -498,6 +522,16 @@ class Lint {
           return denied("notify = true");
         if (!isText(args.title) || [...args.title].length > 120 || args.body !== undefined && (!isText(args.body) || [...args.body].length > 500))
           err("title is text up to 120, body text up to 500 characters");
+        if (args.id !== undefined && (!isText(args.id) || [...args.id].length > 64))
+          err("id is text of at most 64 characters");
+        if (args.actions !== undefined) {
+          const size = (v, max) => isText(v) && v.length > 0 && [...v].length <= max;
+          const good = Array.isArray(args.actions) && args.actions.length <= 2 && args.actions.every((a) => isRecord(a) && Object.keys(a).length === 2 && size(a.id, 64) && size(a.label, 30));
+          if (!good)
+            err("actions are at most 2 of {id, label}, a label at most 30 characters");
+          else if (args.actions.length)
+            this.pressable = { id: isText(args.id) ? args.id : "", action: args.actions[0].id };
+        }
         return ok();
       case "clipboard.write":
         if (!perms.clipboard_write)
@@ -530,19 +564,28 @@ class Lint {
         return refuse("offline");
       }
       case "storage.get":
-      case "storage.set": {
+      case "storage.set":
+      case "secret.get":
+      case "secret.set": {
+        const secret = call.startsWith("secret");
+        const store = secret ? this.secrets : this.stored;
+        const { value = null } = args;
         if (!isText(args.key) || !args.key || [...args.key].length > 256)
           err("key must be 1-256 characters");
-        if (call === "storage.get" && poll)
-          err("a poll extension gets no responses, so the host refuses storage.get there");
-        if (call === "storage.set") {
-          if (args.value === null || args.value === undefined)
-            this.stored.delete(String(args.key));
-          else
-            this.stored.set(String(args.key), args.value);
-          return ok();
+        if (call.endsWith(".get")) {
+          if (poll)
+            err(`a poll extension gets no responses, so the host refuses ${call} there`);
+          return ok(store.get(String(args.key)) ?? null);
         }
-        return ok(this.stored.get(String(args.key)) ?? null);
+        if (secret && value !== null && (!isText(value) || value.length > 1280))
+          err("value is text of at most 1280 characters, or null");
+        if (!secret && isText(value) && /token|password|secret/i.test(String(args.key)))
+          this.add("warn", `storage.set ${JSON.stringify(args.key)}: storage is a plain file; secret.set keeps a token or password in the system's credential store`);
+        if (value === null)
+          store.delete(String(args.key));
+        else
+          store.set(String(args.key), value);
+        return ok();
       }
       default:
         if (apiCalls().has(call))
@@ -552,6 +595,21 @@ class Lint {
     }
   }
 }
+function resolveProgram(program, dir, windows = process.platform === "win32") {
+  if (windows && /\.(bat|cmd)$/i.test(program))
+    throw new Error(`${program} would run through cmd.exe; name a program`);
+  if (isAbsolute(program))
+    return program;
+  const parts = program.split(windows ? /[\\/]/ : "/");
+  if (parts.some((part) => part === ".." || part === ""))
+    throw new Error(`${program} leaves the extension's folder`);
+  const found = (folder) => (windows ? [".exe", ".com", ""] : [""]).map((suffix) => join(folder, program + suffix)).find((path) => existsSync(path) && statSync(path).isFile());
+  const path = found(dir) ?? (parts.length === 1 ? (process.env.PATH ?? "").split(delimiter).filter(Boolean).map(found).find(Boolean) : undefined);
+  if (!path)
+    throw new Error(`${program} was found neither in the extension's folder nor on PATH`);
+  return path;
+}
+var PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 async function main() {
   const args = process.argv.slice(2);
   const secondsAt = args.indexOf("--seconds");
@@ -584,7 +642,13 @@ async function main() {
     HAVERSACK_MODE: poll ? "poll" : "live"
   };
   delete env.HAVERSACK_EVENT;
-  const child = spawn(manifest.run[0], manifest.run.slice(1), { cwd: dir, env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+  let program;
+  try {
+    program = resolveProgram(manifest.run[0], dir);
+  } catch (e) {
+    return finish([{ level: "error", text: e.message }]);
+  }
+  const child = spawn(program, manifest.run.slice(1), { cwd: dir, env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
   const stderr = [];
   const write = (m) => child.stdin.write(JSON.stringify(m) + `
 `);
@@ -615,6 +679,17 @@ async function main() {
     }
   });
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (done, ms) => {
+    for (const limit = Date.now() + ms;!done() && !exited && Date.now() < limit; )
+      await sleep(20);
+    return done();
+  };
+  const reacts = async (message, what) => {
+    const before = lint.count;
+    write(message);
+    if (!await until(() => lint.count > before, 2000))
+      lint.findings.push({ level: "warn", text: `${what}: nothing followed within 2 s; does it handle "${message.type}"?` });
+  };
   if (poll) {
     const limit = Date.now() + 30000;
     while (!exited && Date.now() < limit)
@@ -629,6 +704,28 @@ async function main() {
     for (const type of ["tile_click", "page_open", "page_close"])
       write({ type });
     await sleep(seconds * 1000);
+    const contributes = manifest.contributes ?? {};
+    for (const { id: source } of contributes.search ?? []) {
+      const id = `check-${source}`;
+      write({ type: "search", id, source, query: "a" });
+      if (!await until(() => lint.results.has(id), 2000))
+        lint.findings.push({ level: "warn", text: `search ${source}: no "results" with its id within 2 s` });
+      const first = lint.results.get(id)?.[0];
+      if (first)
+        await reacts({ type: "pick", source, id: first.id }, `picking a result of search ${source}`);
+      else
+        console.log(`search ${source}: no result for "a", so no pick was tried`);
+    }
+    for (const { id: action, kinds } of contributes.clipboard_action ?? []) {
+      await reacts({ type: "clipboard", action, ...kinds?.includes("text") ? { text: "Sample text" } : { png_base64: PIXEL } }, `clipboard action ${action}`);
+    }
+    for (const name of manifest.permissions?.events ?? []) {
+      await reacts({ type: "app_event", name, ...name === "timer.finished" ? { data: { kind: "countdown", label: "Tea" } } : {} }, `event ${name}`);
+    }
+    if (lint.pressable)
+      await reacts({ type: "notify_action", ...lint.pressable }, `button ${lint.pressable.action} of a notification`);
+    if (contributes.settings && !lint.sent.has("settings"))
+      lint.findings.push({ level: "warn", text: 'the manifest has [contributes.settings] but no "settings" message was sent' });
     if (exited)
       lint.findings.push({ level: "error", text: `a live extension exited early (code ${exit}); the host restarts it twice, then stops it` });
     write({ type: "shutdown" });
@@ -660,8 +757,10 @@ function finish(findings, sent = "") {
 if (import.meta.main)
   await main();
 export {
+  EVENTS,
   Lint,
   apiCalls,
   checkManifest,
-  lintView
+  lintView,
+  resolveProgram
 };
